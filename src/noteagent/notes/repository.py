@@ -83,6 +83,11 @@ class FileNoteRepository:
             raise NotePathError("path escapes notes directory")
         if not path.is_dir():
             raise FileNotFoundError(folder)
+        if any(
+            not child.is_file() or child.suffix != ".md"
+            for child in path.iterdir()
+        ):
+            raise OSError("folder contains non-Markdown entries")
         deleted = [
             f"{folder}/{child.name}"
             for child in sorted(path.iterdir())

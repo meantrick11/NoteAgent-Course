@@ -135,3 +135,30 @@ def test_delete_folder_removes_notes(repo: FileNoteRepository):
 def test_delete_folder_missing_raises(repo: FileNoteRepository):
     with pytest.raises(FileNotFoundError):
         repo.delete_folder("Missing")
+
+
+def test_read_missing_file_raises(repo: FileNoteRepository):
+    with pytest.raises(FileNotFoundError):
+        repo.read("missing.md")
+
+
+def test_write_empty_content_keeps_original(repo: FileNoteRepository):
+    repo.create("Keep.md", "Keep")
+
+    with pytest.raises(ValueError, match="no content given"):
+        repo.write("Keep.md", "")
+
+    assert repo.read("Keep.md") == "# Keep\n\n"
+
+
+def test_delete_folder_failure_keeps_notes(repo: FileNoteRepository):
+    repo.create("Mixed/Keep.md", "Keep")
+    (repo.root / "Mixed" / "attachment.txt").write_text(
+        "附件", encoding="utf-8"
+    )
+
+    with pytest.raises(OSError):
+        repo.delete_folder("Mixed")
+
+    assert repo.exists("Mixed/Keep.md")
+    assert repo.read("Mixed/Keep.md") == "# Keep\n\n"
