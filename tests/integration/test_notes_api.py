@@ -201,3 +201,40 @@ def test_delete_folder_removes_notes_and_vectors(tmp_path: Path):
     got = retrieval._store._collection.get(where={"file_name": "Lang/Go.md"})
     assert not (got.get("ids") or [])
     assert retrieval.is_indexed("Root.md")
+
+def test_create_duplicate_note_returns_conflict(tmp_path: Path):
+    client, notes, _ = _client(tmp_path)
+
+    first = client.post("/notes", json={"file_name": "Repeat.md"})
+    assert first.status_code == 200
+    original = notes.read("Repeat.md")
+
+    second = client.post("/notes", json={"file_name": "Repeat.md"})
+    assert second.status_code == 409
+    assert notes.read("Repeat.md") == original
+
+
+def test_delete_note_reports_index_cleanup_failure(
+    tmp_path: Path, monkeypatch
+):
+    client, notes, retrieval = _client(tmp_path)
+    notes.create("Go.md", "Go")
+    notes.write(
+        "Go.md",
+        "# Go\n\n注意力机制使用 Query Key Value。\n",
+        append=False,
+    )
+    retrieval.index_note("Go.md")
+    assert retrieval.is_indexed("Go.md")
+
+    def fail_delete_index(file_name: str) -> None:
+        raise RuntimeError("模拟索引清理失败")
+
+    monkeypatch.setattr(retrieval, "delete_note", fail_delete_index)
+
+    response = client.delete("/notes/Go.md")
+
+    assert not notes.exists("Go.md")
+    assert retrieval.is_indexed("Go.md")
+    assert response.status_code == 503
+    assert "索引" in response.text

@@ -62,14 +62,16 @@ def _try_index(retrieval: RetrievalService | None, file_name: str) -> bool:
         return False
 
 
-def _try_delete_index(retrieval: RetrievalService | None, file_name: str) -> None:
-    """Drop this file's vectors; log failures without failing the HTTP write."""
+def _try_delete_index(retrieval: RetrievalService | None, file_name: str) -> bool:
+    """Drop this file's vectors and report whether the cleanup succeeded."""
     if retrieval is None:
-        return
+        return True
     try:
         retrieval.delete_note(file_name)
+        return True
     except Exception:
         _logger.exception("notes vector delete failed file=%s", file_name)
+        return False
 
 
 def _indexed(retrieval: RetrievalService | None, file_name: str) -> bool:
@@ -278,6 +280,10 @@ async def delete_note(
     except Exception as exc:
         _raise_notes_error(exc)
         raise
-    _try_delete_index(retrieval, name)
+    if not _try_delete_index(retrieval, name):
+        raise HTTPException(
+            status_code=503,
+            detail="笔记已删除，但索引清理失败，请检查残留索引",
+        )
     _logger.info("notes http delete file=%s", name)
     return NoteWriteOut(file_name=name, indexed=False)
