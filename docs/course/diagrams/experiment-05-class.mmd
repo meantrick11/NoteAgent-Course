@@ -1,0 +1,86 @@
+classDiagram
+    direction LR
+    class Base {
+        <<DeclarativeBase>>
+    }
+    class Conversation {
+        +UUID id
+        +str title
+        +datetime created_at
+        +datetime updated_at
+        +str? running_summary
+        +UUID? summary_watermark_turn_id
+        +dict? pending_draft
+        +list~Message~ messages
+    }
+    class Message {
+        +UUID id
+        +UUID conversation_id
+        +str role
+        +str content
+        +datetime created_at
+        +UUID? turn_id
+        +str? tool_name
+        +list? citations
+    }
+    class ConversationStore {
+        -session_factory
+        +create(title) ConversationRecord
+        +get(conversation_id) ConversationRecord
+        +append_message(conversation_id, role, content, turn_id) MessageRecord
+        +set_pending_draft(conversation_id, payload) void
+        +clear_pending_draft(conversation_id) void
+    }
+    class NoteDraft {
+        +str action
+        +str file_name
+        +str content
+        +str reason
+        +list~str~ similar
+        +list~str~ existing_files
+        +as_dict() dict
+        +from_dict(data) NoteDraft
+    }
+    class DraftStore {
+        -ConversationStore history
+        +put(thread_id, draft) void
+        +get(thread_id) NoteDraft
+        +pop(thread_id) NoteDraft
+    }
+    class ChatAgent {
+        -FileNoteRepository notes
+        -DraftStore drafts
+        -ConversationStore history
+        -RetrievalService retrieval
+        +stream(question, thread_id, turn_id) AsyncIterator
+        +review(thread_id, action, write_action, file_name) dict
+    }
+    class FileNoteRepository {
+        +Path root
+        +list_notes() list~str~
+        +read(file_name) str
+        +create(file_name, title) str
+        +write(file_name, content, append) void
+        +delete(file_name) void
+    }
+    class RetrievalService {
+        -FileNoteRepository notes
+        -MarkdownChunker chunker
+        -Embedder embedder
+        -ChromaVectorStore store
+        +index_note(file_name) int
+        +delete_note(file_name) void
+        +search(query, top_k) list~SearchHit~
+    }
+    Base <|-- Conversation : ORM继承
+    Base <|-- Message : ORM继承
+    Conversation "1" *-- "0..*" Message : 级联删除
+    ConversationStore --> Conversation : 持久化
+    ConversationStore --> Message : 持久化
+    DraftStore o-- ConversationStore : 注入复用
+    DraftStore ..> NoteDraft : 序列化
+    ChatAgent o-- DraftStore : 注入复用
+    ChatAgent o-- ConversationStore : 注入复用
+    ChatAgent o-- FileNoteRepository : 注入复用
+    ChatAgent o-- RetrievalService : 可选注入
+    RetrievalService --> FileNoteRepository : 读取正式笔记

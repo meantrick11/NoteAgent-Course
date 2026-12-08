@@ -1,0 +1,25 @@
+erDiagram
+    CONVERSATIONS ||--o{ MESSAGES : "id -> conversation_id; ON DELETE CASCADE"
+    CONVERSATIONS {
+        UUID id PK
+        TEXT title "NOT NULL"
+        TIMESTAMPTZ created_at "NOT NULL"
+        TIMESTAMPTZ updated_at "NOT NULL; INDEX"
+        TEXT running_summary "NULL"
+        UUID summary_watermark_turn_id "NULL; 非外键"
+        JSON pending_draft "NULL; 一会话一草稿"
+    }
+    MESSAGES {
+        UUID id PK
+        UUID conversation_id FK "NOT NULL; CASCADE"
+        TEXT role "NOT NULL; 业务校验角色"
+        TEXT content "NOT NULL"
+        TIMESTAMPTZ created_at "NOT NULL"
+        UUID turn_id "NULL; 非外键"
+        TEXT tool_name "NULL"
+        TEXT tool_arguments "NULL"
+        TEXT output_preview "NULL"
+        BOOLEAN truncated "NOT NULL; 默认false"
+        TEXT status "NULL"
+        JSON citations "NULL; assistant引用"
+    }

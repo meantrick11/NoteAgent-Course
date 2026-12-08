@@ -1,0 +1,51 @@
+erDiagram
+    CONVERSATIONS ||--o{ MESSAGES : "包含"
+    CONVERSATIONS ||--o| PENDING_DRAFTS : "最多一份待审稿"
+    PENDING_DRAFTS ||--o{ DRAFT_SIMILAR_NOTES : "推荐相近笔记"
+    PENDING_DRAFTS ||--o{ DRAFT_EXISTING_FILES : "展示已有文件"
+    MESSAGES ||--o{ MESSAGE_CITATIONS : "引用来源"
+    CONVERSATIONS {
+        UUID id PK
+        TEXT title "NOT NULL"
+        TIMESTAMPTZ created_at "NOT NULL"
+        TIMESTAMPTZ updated_at "NOT NULL"
+        TEXT running_summary "NULL"
+        UUID summary_watermark_turn_id "NULL; 逻辑水位"
+    }
+    MESSAGES {
+        UUID id PK
+        UUID conversation_id FK "NOT NULL; CASCADE"
+        TEXT role "NOT NULL; CHECK候选"
+        TEXT content "NOT NULL"
+        TIMESTAMPTZ created_at "NOT NULL"
+        UUID turn_id "NULL"
+        TEXT tool_name "NULL"
+        TEXT tool_arguments "NULL"
+        TEXT output_preview "NULL"
+        BOOLEAN truncated "NOT NULL"
+        TEXT status "NULL"
+    }
+    PENDING_DRAFTS {
+        UUID conversation_id PK,FK "ON DELETE CASCADE"
+        TEXT action "NOT NULL"
+        TEXT file_name "NOT NULL"
+        TEXT content "NOT NULL"
+        TEXT reason "NOT NULL"
+    }
+    DRAFT_SIMILAR_NOTES {
+        UUID conversation_id PK,FK "ON DELETE CASCADE"
+        INT position PK "从0开始"
+        TEXT file_name "NOT NULL"
+    }
+    DRAFT_EXISTING_FILES {
+        UUID conversation_id PK,FK "ON DELETE CASCADE"
+        INT position PK "从0开始"
+        TEXT file_name "NOT NULL"
+    }
+    MESSAGE_CITATIONS {
+        UUID message_id PK,FK "ON DELETE CASCADE"
+        INT citation_index PK "从1开始"
+        TEXT file_name "NOT NULL"
+        INT chunk_index "NOT NULL"
+        TEXT quote "NOT NULL"
+    }

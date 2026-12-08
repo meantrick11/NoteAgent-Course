@@ -1,0 +1,49 @@
+sequenceDiagram
+    autonumber
+    actor U as 学习者
+    participant UI as 草稿卡片
+    participant R as chat_review路由
+    participant A as ChatAgent
+    participant C as commit_review
+    participant D as DraftStore
+    participant N as FileNoteRepository
+    participant V as RetrievalService
+    U->>UI: 同意、覆盖或拒绝草稿
+    UI->>R: POST /chat/review
+    R->>A: review(thread_id, action, write_action, file_name)
+    A->>C: commit_review(...)
+    C->>D: pop(thread_id)
+    Note over D: pop会清空conversations.pending_draft
+    alt 无待审草稿
+        C-->>A: error: no pending draft
+    else 拒绝
+        C-->>A: status: rejected
+    else 同意或覆盖
+        C->>C: 确定操作和目标路径
+        alt 覆盖参数无效
+            C->>D: put(thread_id, draft)
+            C-->>A: error: 参数无效
+        else 参数有效
+            C->>N: create/write/delete(正式Markdown)
+            alt 写盘失败
+                N-->>C: OSError或ValueError
+                C->>D: put(thread_id, draft)
+                C-->>A: error: 写盘失败
+            else 写盘成功
+                N-->>C: 完成
+                opt 配置了检索服务
+                    C->>V: index_note或delete_note
+                    alt 索引失败
+                        V-->>C: 异常
+                        Note over C: 记录异常，Markdown仍已写入
+                    else 索引成功
+                        V-->>C: 完成
+                    end
+                end
+                C-->>A: status: written
+            end
+        end
+    end
+    A-->>R: 审核结果
+    R-->>UI: JSON响应
+    UI-->>U: 展示结果或错误

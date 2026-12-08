@@ -1,0 +1,44 @@
+sequenceDiagram
+    autonumber
+    actor U as 学习者
+    participant UI as Chat页面
+    participant R as chat_with路由
+    participant H as ConversationStore
+    participant A as ChatAgent
+    participant T as propose_note工具
+    participant D as DraftStore
+    participant N as FileNoteRepository
+    U->>UI: 输入问题或笔记需求
+    UI->>R: POST /chat
+    alt 新会话
+        R->>H: create(首问标题)
+        H-->>R: conversation_id
+    else 已有会话
+        R->>H: get(conversation_id)
+        H-->>R: 会话记录或不存在
+    end
+    R->>H: append_message(user, question, turn_id)
+    R->>A: stream(question, thread_id, turn_id)
+    loop 模型工具轮次
+        opt 模型调用 propose_note
+            A->>T: propose_note(action, file_name, content)
+            T->>N: exists(file_name)
+            N-->>T: 目标笔记是否存在
+            T->>T: 校验操作和目标笔记状态
+            alt 校验通过
+                T->>N: list_notes()
+                N-->>T: 已有笔记列表
+                T->>D: put(thread_id, NoteDraft)
+                D->>H: set_pending_draft(JSON)
+                T-->>A: pending_review
+            else 校验失败
+                T-->>A: error
+            end
+        end
+    end
+    A-->>R: token、answer及可选draft事件
+    opt 回答非空
+        R->>H: append_message(assistant, answer, turn_id)
+    end
+    R-->>UI: SSE事件
+    UI-->>U: 展示回答及可选草稿卡片
